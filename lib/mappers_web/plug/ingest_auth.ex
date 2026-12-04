@@ -1,22 +1,21 @@
 defmodule MappersWeb.Plug.IngestAuth do
   @moduledoc """
-  Trusted-forwarder authentication for the public ingest endpoint.
+  Trusted-forwarder authentication for the ingest endpoint.
 
-  Reads a Bearer token from the `authorization` header. If it matches
-  `Application.get_env(:mappers, :ingest_secret)`, marks the connection
-  as trusted by assigning `:trusted_ingest, true`. Downstream plugs (most
-  importantly `MappersWeb.Plug.RateLimit`) honor that flag to skip rate
-  limiting for known senders such as our own `forwarder.ex` and the
-  `mix mappers.backfill_buoy` task.
+  Only app.buoy.fish's forwarder (and `mix mappers.backfill_buoy`) may
+  publish: the request must carry `Authorization: Bearer <secret>` matching
+  `Application.get_env(:mappers, :ingest_secret)` (`MAP_INGEST_SECRET`).
+  Anything else gets a 401 and nothing is stored.
 
-  Unlike `MappersWeb.Plug.AdminAuth`, this plug **never halts**. The
-  ingest endpoint is documented as open to any service (see
-  `CLAUDE.md` -> "The ingest endpoint is open for any service to publish
-  mapping data."). Unauthenticated callers still get through; they just
-  share the public-traffic rate-limit bucket.
+  Ingest used to be open to any sender, inherited from the public Helium
+  mappers. Our validation is relaxed for our own devices (an uplink with
+  GPS and no gateways still paints a `device_only` hex), so an open door let
+  anyone draw coverage: app CI's test fixtures painted fake hexes near
+  Bahía Asunción for two months (Sep 30 to Dec 3, 2026). Fails closed: with
+  no secret configured on the server, every request is refused.
 
-  If `:ingest_secret` is unset on the server, no request will ever match
-  and every caller is treated as untrusted. This is the safe default.
+  An accepted request is marked `:trusted_ingest`, which
+  `MappersWeb.Plug.RateLimit` honors by skipping the per-IP limit.
   """
 
   import Plug.Conn
@@ -27,11 +26,14 @@ defmodule MappersWeb.Plug.IngestAuth do
     expected = Application.get_env(:mappers, :ingest_secret)
     provided = bearer_token(conn)
 
-    cond do
-      is_nil(expected) or expected == "" -> conn
-      is_nil(provided) -> conn
-      provided == expected -> assign(conn, :trusted_ingest, true)
-      true -> conn
+    if is_binary(expected) and expected != "" and is_binary(provided) and
+         Plug.Crypto.secure_compare(provided, expected) do
+      assign(conn, :trusted_ingest, true)
+    else
+      conn
+      |> put_resp_content_type("application/json")
+      |> send_resp(401, ~s({"error":"unauthorized"}))
+      |> halt()
     end
   end
 

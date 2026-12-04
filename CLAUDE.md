@@ -74,7 +74,7 @@ Coverage hex colors are defined in two places:
 | `GET` | `/api/v1/uplinks/hex/:h3_index` | Get hotspots that heard a hex |
 | `GET` | `/api/v1/coverage/geo/:coords` | Coverage query by coordinates |
 
-The ingest endpoint is open for any service to publish mapping data. The mapper maintains its own database and abstracts locations to H3 hex tiles for public visualization.
+The ingest endpoint accepts only our own forwarders: a request must carry `Authorization: Bearer <MAP_INGEST_SECRET>` or it gets a 401 (`MappersWeb.Plug.IngestAuth`, fails closed when the secret is unset). It was open to any sender until December 2026, when app CI's test fixtures were found to have painted fake hexes. The mapper maintains its own database and abstracts locations to H3 hex tiles for public visualization.
 
 ## Shareable URLs (SPA deep-links)
 
@@ -181,6 +181,7 @@ Requires PostgreSQL with PostGIS running locally. DB config is in `config/dev.ex
 | `SECRET_KEY_BASE` | Phoenix secret (`mix phx.gen.secret`) | (prod only) |
 | `HOST` | Hostname | `map.buoy.fish` (prod) |
 | `APP_BUOY_URL` | app.buoy.fish base URL for the gateway inventory feed | `http://localhost:4000` |
+| `MAP_INGEST_SECRET` | Bearer token the ingest endpoint requires; must match app.buoy.fish's | `dev-ingest-secret` (dev), none (prod: ingest refuses all) |
 
 App-level config knobs (in `config/config.exs`, not env): `:inventory_refresh_ms` (gateway feed refresh, 60s) and `:scope_cache_ms` (permanent-hex-set memo, 60s).
 

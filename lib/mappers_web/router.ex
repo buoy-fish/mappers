@@ -17,13 +17,10 @@ defmodule MappersWeb.Router do
     plug MappersWeb.Plug.RateLimit, ["api_actions", 300]
   end
 
-  # Public ingest pipeline. Same per-IP rate limit envelope as :api for
-  # unauthenticated callers, but `IngestAuth` lets known forwarders
-  # (app.buoy.fish, mix mappers.backfill_buoy) flag themselves as trusted
-  # by sending `Authorization: Bearer <MAP_INGEST_SECRET>` — `RateLimit`
-  # then bypasses entirely. This keeps the endpoint open to community
-  # mappers per CLAUDE.md while letting our own services post at line
-  # rate without 429s.
+  # Ingest pipeline. `IngestAuth` admits only our own forwarders
+  # (app.buoy.fish, mix mappers.backfill_buoy) by their
+  # `Authorization: Bearer <MAP_INGEST_SECRET>` and 401s everyone else, so
+  # `RateLimit` only ever sees trusted callers and bypasses for them.
   pipeline :ingest_api do
     plug :accepts, ["json"]
     plug MappersWeb.Plug.IngestAuth
@@ -56,8 +53,8 @@ defmodule MappersWeb.Router do
     get "/metrics", PrometheusController, :scrape
   end
 
-  # Ingest endpoint: separate pipeline so trusted forwarders can bypass
-  # the per-IP rate limiter that protects browser-facing reads.
+  # Ingest endpoint: separate pipeline so only trusted forwarders get in,
+  # and they bypass the per-IP rate limiter that protects browser reads.
   scope "/api/v1", MappersWeb do
     pipe_through :ingest_api
 
