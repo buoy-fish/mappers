@@ -39,10 +39,9 @@ config :mappers, MappersWeb.Endpoint,
 # the /api/v1/admin/* routes (e.g. coverage purge). Must be set in production.
 config :mappers, :admin_token, System.get_env("MAPPERS_ADMIN_TOKEN")
 
-# Ingest API shared-secret token. Used by MappersWeb.Plug.IngestAuth to mark
-# trusted forwarders (app.buoy.fish, backfill task) so they bypass the
-# per-IP rate limiter. Unauthenticated ingest still works (per design) but
-# shares the 600/min/IP public bucket.
+# Ingest API shared-secret token. REQUIRED: MappersWeb.Plug.IngestAuth
+# answers 401 to any ingest request without it, and refuses all ingest when
+# it is unset. app.buoy.fish's forwarder sends the same value.
 config :mappers, :ingest_secret, System.get_env("MAP_INGEST_SECRET")
 
 # ## Using releases (Elixir v1.9+)

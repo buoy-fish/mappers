@@ -122,6 +122,7 @@ EOFPAYLOAD
     http_code=$(curl -s -o /dev/null -w "%{http_code}" \
         -X POST "${API_URL}" \
         -H "Content-Type: application/json" \
+        -H "Authorization: Bearer ${MAP_INGEST_SECRET:-dev-ingest-secret}" \
         -d "${payload}" 2>/dev/null)
 
     if [ "$http_code" = "200" ]; then
@@ -211,6 +212,7 @@ EOFPAYLOAD
     http_code=$(curl -s -o /dev/null -w "%{http_code}" \
         -X POST "${API_URL}" \
         -H "Content-Type: application/json" \
+        -H "Authorization: Bearer ${MAP_INGEST_SECRET:-dev-ingest-secret}" \
         -d "${payload}" 2>/dev/null)
 
     if [ "$http_code" = "200" ]; then
