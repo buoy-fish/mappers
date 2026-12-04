@@ -13,7 +13,8 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
 
   # Fixtures carry earlier timestamps than the real uplink sharing their hex,
   # as on prod (hex 8948714a463ffff: fixture Sep 30, first real uplink Oct 21).
-  @fixture_at 1_790_000_000_000
+  # Both inside the leak window (Sep 30 - Dec 4, 2026).
+  @fixture_at 1_791_000_000_000
   @real_at 1_793_400_000_000
 
   @shared {26.7400, -113.6400}
@@ -49,7 +50,9 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
         "name" => "Punta Prieta",
         "lat" => 27.0,
         "long" => -114.0,
-        "rssi" => -88.0,
+        # Below the -100 dBm device_only placeholder the fixtures carry, so the
+        # fixtures set the shared hex's best RSSI and the purge must undo it.
+        "rssi" => -110.0,
         "snr" => 6.0,
         "frequency" => 915.2,
         "spreading" => "SF9BW125",
@@ -70,6 +73,9 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
 
   defp run(statements), do: Enum.each(statements, &Repo.query!/1)
 
+  defp purge(expected \\ {1, 10}),
+    do: run(Purge.up_statements([hex(@shared), hex(@fixture_only)], expected))
+
   setup do
     # mix test already applied this migration: drop its (empty) archive tables.
     run(Purge.down_statements())
@@ -86,13 +92,13 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
     real_only_before = hex_row(@real_only)
     {fixture_first_seen, _} = real_shared_before
 
-    run(Purge.up_statements())
+    purge()
 
     assert count("uplinks") == 2
     assert count("uplinks_heard") == 2
     assert count("h3_links") == 2
-    assert count("ci_fixture_purge_uplinks") == 3
-    assert count("ci_fixture_purge_h3_res9") == 2
+    assert count("ci_fixture_purge.uplinks") == 3
+    assert count("ci_fixture_purge.h3_res9") == 2
 
     assert hex_row(@fixture_only) == nil
     assert hex_row(@real_only) == real_only_before
@@ -101,7 +107,21 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
     assert NaiveDateTime.compare(first_seen, fixture_first_seen) == :gt
     real_first_seen = DateTime.from_unix!(div(@real_at, 1000)) |> DateTime.to_naive()
     assert NaiveDateTime.compare(first_seen, real_first_seen) == :eq
-    assert best_rssi == -88.0
+    assert best_rssi == -110.0
+  end
+
+  test "leaves look-alike names off the fixture hexes, and outside the leak window" do
+    ingest!(@real_only, "rak-4631", @fixture_at, [])
+    ingest!(@shared, "buoy-777", 1_798_000_000_000, [])
+
+    purge()
+
+    assert count("uplinks") == 4
+    assert count("ci_fixture_purge.uplinks") == 3
+  end
+
+  test "refuses when the match count is outside the expected range" do
+    assert_raise Postgrex.Error, ~r/expected 100-200/, fn -> purge({100, 200}) end
   end
 
   test "down restores the rows and hexes exactly" do
@@ -109,7 +129,7 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
       {count("uplinks"), count("uplinks_heard"), count("h3_links"), hex_row(@shared),
        hex_row(@fixture_only)}
 
-    run(Purge.up_statements())
+    purge()
     run(Purge.down_statements())
 
     assert {count("uplinks"), count("uplinks_heard"), count("h3_links"), hex_row(@shared),
@@ -120,6 +140,6 @@ defmodule Mappers.PurgeCiFixtureUplinksTest do
   test "refuses when a matched uplink was heard by a real gateway" do
     ingest!(@shared, "buoy-99999", @real_at, gateway())
 
-    assert_raise Postgrex.Error, ~r/heard by a gateway/, fn -> run(Purge.up_statements()) end
+    assert_raise Postgrex.Error, ~r/heard by a gateway/, fn -> purge() end
   end
 end
