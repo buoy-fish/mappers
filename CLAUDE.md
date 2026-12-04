@@ -181,7 +181,7 @@ Requires PostgreSQL with PostGIS running locally. DB config is in `config/dev.ex
 | `SECRET_KEY_BASE` | Phoenix secret (`mix phx.gen.secret`) | (prod only) |
 | `HOST` | Hostname | `map.buoy.fish` (prod) |
 | `APP_BUOY_URL` | app.buoy.fish base URL for the gateway inventory feed | `http://localhost:4000` |
-| `MAP_INGEST_SECRET` | Bearer token the ingest endpoint requires; must match app.buoy.fish's | `dev-ingest-secret` (dev), none (prod: ingest refuses all) |
+| `MAP_INGEST_SECRET` | Bearer token the ingest endpoint requires; must match app.buoy.fish's | `dev-ingest-secret` (dev); required in prod (unset = ingest refuses everything) |
 
 App-level config knobs (in `config/config.exs`, not env): `:inventory_refresh_ms` (gateway feed refresh, 60s) and `:scope_cache_ms` (permanent-hex-set memo, 60s).
 

@@ -58,6 +58,22 @@ defmodule MappersWeb.Plug.IngestAuthTest do
     assert conn.status == 401
   end
 
+  test "rejects an empty token when the server's secret is blank", %{conn: conn} do
+    # MAP_INGEST_SECRET= left empty in .env reads as "", which an empty
+    # Bearer would otherwise match.
+    Application.put_env(:mappers, :ingest_secret, "")
+
+    conn = conn |> put_req_header("authorization", "Bearer ") |> post_uplink()
+
+    assert conn.status == 401
+  end
+
+  test "the scheme is case-insensitive", %{conn: conn} do
+    conn = conn |> put_req_header("authorization", "BEARER #{@secret}") |> post_uplink()
+
+    assert conn.status in 200..299
+  end
+
   test "accepts our forwarder's token", %{conn: conn} do
     before = uplink_count()
     conn = conn |> put_req_header("authorization", "Bearer #{@secret}") |> post_uplink()

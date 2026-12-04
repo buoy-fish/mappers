@@ -2,8 +2,8 @@ defmodule MappersWeb.Plug.IngestAuth do
   @moduledoc """
   Trusted-forwarder authentication for the ingest endpoint.
 
-  Only app.buoy.fish's forwarder (and `mix mappers.backfill_buoy`) may
-  publish: the request must carry `Authorization: Bearer <secret>` matching
+  Only app.buoy.fish may publish (its payload forwarder, its admin "Test
+  forward" button, and its `mix mappers.backfill_buoy` task): the request must carry `Authorization: Bearer <secret>` matching
   `Application.get_env(:mappers, :ingest_secret)` (`MAP_INGEST_SECRET`).
   Anything else gets a 401 and nothing is stored.
 
@@ -37,10 +37,13 @@ defmodule MappersWeb.Plug.IngestAuth do
     end
   end
 
+  # The auth scheme is case-insensitive (RFC 7235).
   defp bearer_token(conn) do
-    case get_req_header(conn, "authorization") do
-      ["Bearer " <> token | _] -> String.trim(token)
-      ["bearer " <> token | _] -> String.trim(token)
+    with [header | _] <- get_req_header(conn, "authorization"),
+         [scheme, token] <- String.split(header, " ", parts: 2),
+         "bearer" <- String.downcase(scheme) do
+      String.trim(token)
+    else
       _ -> nil
     end
   end

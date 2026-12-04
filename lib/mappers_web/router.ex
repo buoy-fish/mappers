@@ -17,8 +17,8 @@ defmodule MappersWeb.Router do
     plug MappersWeb.Plug.RateLimit, ["api_actions", 300]
   end
 
-  # Ingest pipeline. `IngestAuth` admits only our own forwarders
-  # (app.buoy.fish, mix mappers.backfill_buoy) by their
+  # Ingest pipeline. `IngestAuth` admits only app.buoy.fish (its forwarder
+  # and its `mix mappers.backfill_buoy` task) by their
   # `Authorization: Bearer <MAP_INGEST_SECRET>` and 401s everyone else, so
   # `RateLimit` only ever sees trusted callers and bypasses for them.
   pipeline :ingest_api do
